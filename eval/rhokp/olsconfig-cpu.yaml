@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: olsconfig
+  namespace: ols-rhokp-eval
+  labels:
+    app.kubernetes.io/part-of: lightspeed-rhokp-viability
+data:
+  olsconfig.yaml: |
+    llm_providers:
+      - name: cpu-writer
+        type: rhoai_vllm
+        url: "<CPU_WRITER_URL>"
+        credentials_path: /etc/ols/creds/api-key
+        models:
+          - name: <CPU_WRITER_MODEL>
+            context_window_size: 65536
+
+    ols_config:
+      openshift_docs_mcp:
+        url: "https://lightspeed-rhokp.ols-rhokp-eval.svc:8443/mcp"
+        max_results: 3
+      conversation_cache:
+        type: memory
+        memory:
+          max_entries: 1000
+      default_provider: cpu-writer
+      default_model: <CPU_WRITER_MODEL>
+      authentication_config:
+        module: noop
+      max_iterations: 10
+
+    dev_config:
+      disable_auth: true
+      disable_tls: true
+      uvicorn_port_number: 8080

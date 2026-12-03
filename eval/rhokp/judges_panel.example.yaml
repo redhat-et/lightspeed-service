@@ -1,0 +1,25 @@
+# Judge panel for rejudging stored answers (lightspeed-evaluation judge config).
+#
+# Configurable: list as many judges as you like, and set each model, output
+# budget and temperature for your environment. The panel score is the per-item
+# mean of all judges, and PASS means a mean >= 0.75.
+#
+# Sensitivity check: if a judge is the same model as one of the writers being
+# compared, also report the per-item mean of the other judges, so no writer
+# grades itself.
+#
+# Reasoning judges need a large output budget, or their score JSON is cut off
+# before it is written. 8192 tokens worked for us.
+
+judges:
+  panel:
+    - model: <JUDGE_MODEL_A>
+      temperature: 0.0
+      max_completion_tokens: <OUTPUT_BUDGET>
+    - model: <JUDGE_MODEL_B>
+      temperature: 0.0
+      max_completion_tokens: <OUTPUT_BUDGET>
+    # Add more judges as needed:
+    # - model: <JUDGE_MODEL_C>
+    #   temperature: 0.0
+    #   max_completion_tokens: <OUTPUT_BUDGET>

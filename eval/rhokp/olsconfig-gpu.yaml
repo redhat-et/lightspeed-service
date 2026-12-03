@@ -1,0 +1,38 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: olsconfig-gpu
+  namespace: ols-rhokp-eval
+  labels:
+    app.kubernetes.io/part-of: lightspeed-rhokp-viability
+data:
+  olsconfig.yaml: |
+    llm_providers:
+      - name: gpu-writer
+        type: openai
+        url: "<GPU_WRITER_URL>"
+        credentials_path: /etc/ols/gpu-writer-creds/api-key
+        models:
+          - name: <GPU_WRITER_MODEL>
+            context_window_size: 65536
+            options:
+              use_responses_api: false
+
+    ols_config:
+      openshift_docs_mcp:
+        url: "https://lightspeed-rhokp.ols-rhokp-eval.svc:8443/mcp"
+        max_results: 5
+      conversation_cache:
+        type: memory
+        memory:
+          max_entries: 1000
+      default_provider: gpu-writer
+      default_model: <GPU_WRITER_MODEL>
+      authentication_config:
+        module: noop
+      max_iterations: 10
+
+    dev_config:
+      disable_auth: true
+      disable_tls: true
+      uvicorn_port_number: 8080

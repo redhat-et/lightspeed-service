@@ -1,0 +1,176 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: lightspeed-rhokp
+  namespace: ols-rhokp-eval
+  labels:
+    app.kubernetes.io/name: lightspeed-rhokp
+    app.kubernetes.io/component: rhokp
+    app.kubernetes.io/part-of: lightspeed-rhokp-viability
+  annotations:
+    service.beta.openshift.io/serving-cert-secret-name: lightspeed-rhokp-tls
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: lightspeed-rhokp
+    app.kubernetes.io/component: rhokp
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lightspeed-rhokp
+  namespace: ols-rhokp-eval
+  labels:
+    app.kubernetes.io/name: lightspeed-rhokp
+    app.kubernetes.io/component: rhokp
+    app.kubernetes.io/part-of: lightspeed-rhokp-viability
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: lightspeed-rhokp
+      app.kubernetes.io/component: rhokp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: lightspeed-rhokp
+        app.kubernetes.io/component: rhokp
+        app.kubernetes.io/part-of: lightspeed-rhokp-viability
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: rhokp
+          image: registry.redhat.io/offline-knowledge-portal/rhokp-rhel9@sha256:541b04ab7cc6d5995d50e754fe36c179dd9c1d2a1d74d304b8318746d340ea76
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: rhokp-access-key
+                  key: ACCESS_KEY
+                  optional: true
+            - name: MCP_ENABLED
+              value: "true"
+          ports:
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+          resources:
+            requests:
+              cpu: "2"
+              memory: 2Gi
+              ephemeral-storage: 75Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: false
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          startupProbe:
+            exec:
+              command:
+                - /usr/bin/curl
+                - --fail
+                - --silent
+                - --show-error
+                - --noproxy
+                - "*"
+                - --max-time
+                - "4"
+                - --output
+                - /dev/null
+                - http://127.0.0.1:8983/solr/portal-rag/admin/ping
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 34
+          readinessProbe:
+            exec:
+              command:
+                - /usr/bin/curl
+                - --fail
+                - --silent
+                - --show-error
+                - --noproxy
+                - "*"
+                - --max-time
+                - "4"
+                - --output
+                - /dev/null
+                - http://127.0.0.1:8983/solr/portal-rag/admin/ping
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            exec:
+              command:
+                - /usr/bin/curl
+                - --fail
+                - --silent
+                - --show-error
+                - --noproxy
+                - "*"
+                - --max-time
+                - "4"
+                - --output
+                - /dev/null
+                - http://127.0.0.1:8983/solr/portal-rag/admin/ping
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: rhokp-tls
+              mountPath: /etc/httpd/tls
+              readOnly: true
+            - name: rhokp-solr-data
+              mountPath: /var/solr/data
+      volumes:
+        - name: rhokp-tls
+          secret:
+            secretName: lightspeed-rhokp-tls
+            defaultMode: 384
+            items:
+              - key: tls.crt
+                path: localhost.crt
+              - key: tls.key
+                path: localhost.key
+        - name: rhokp-solr-data
+          emptyDir:
+            sizeLimit: 75Gi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: lightspeed-rhokp
+  namespace: ols-rhokp-eval
+  labels:
+    app.kubernetes.io/name: lightspeed-rhokp
+    app.kubernetes.io/component: rhokp
+    app.kubernetes.io/part-of: lightspeed-rhokp-viability
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: lightspeed-rhokp
+      app.kubernetes.io/component: rhokp
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - protocol: TCP
+          port: 8443
+  egress: []

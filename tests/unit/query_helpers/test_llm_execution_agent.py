@@ -1817,6 +1817,7 @@ async def test_invoke_llm_uses_provider_compatible_none_tool_choice(
             llm_input_values={"query": "hello"},
             tools_map=[tool],
             is_final_round=True,
+            round_index=1,
             token_counter=GenericTokenCounter(agent.bare_llm),
         ):
             pass
@@ -1854,6 +1855,7 @@ async def test_invoke_llm_observes_duration_histogram():
         llm_input_values={"query": "hello"},
         tools_map=[],
         is_final_round=False,
+        round_index=1,
         token_counter=token_counter,
     ):
         pass

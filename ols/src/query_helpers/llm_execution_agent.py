@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import os
 import time
 from contextlib import nullcontext
 from dataclasses import dataclass, field
@@ -481,6 +482,7 @@ class LLMExecutionAgent:
         llm_input_values: dict[str, str],
         tools_map: list[StructuredTool],
         is_final_round: bool,
+        round_index: int,
         token_counter: GenericTokenCounter,
     ) -> AsyncGenerator[AIMessageChunk, None]:
         """Invoke the LLM with optional tools.
@@ -490,6 +492,7 @@ class LLMExecutionAgent:
             llm_input_values: Input values for the prompt
             tools_map: Map of available tools
             is_final_round: Flag indicating if this is the final round of tool calling
+            round_index: One-based index of the current tool-calling round
             token_counter: Counter for tracking token usage
 
         Yields:
@@ -516,6 +519,24 @@ class LLMExecutionAgent:
                 tool_choice = {"type": "none"}
             llm = self.bare_llm.bind_tools(
                 tools_map, tool_choice=tool_choice, **strict_kwargs
+            )  # type: ignore [assignment]
+        elif (
+            round_index == 1
+            and os.getenv("OLS_FORCE_FIRST_SEARCH") == "1"
+            and self.provider_type
+            not in (
+                constants.PROVIDER_ANTHROPIC,
+                constants.PROVIDER_GOOGLE_VERTEX_ANTHROPIC,
+            )
+            and any(
+                tool.name == constants.OPENSHIFT_DOCS_TOOL_NAME for tool in tools_map
+            )
+        ):
+            # RHOKP eval: make the writer search before answering. "required"
+            # returns finish_reason="tool_calls"; a named tool_choice returns
+            # "stop", which the round collector treats as the end of the turn.
+            llm = self.bare_llm.bind_tools(
+                tools_map, tool_choice="required", **strict_kwargs
             )  # type: ignore [assignment]
         else:
             llm = self.bare_llm.bind_tools(tools_map, **strict_kwargs)  # type: ignore [assignment]
@@ -743,6 +764,7 @@ class LLMExecutionAgent:
                     llm_input_values,
                     tools_map=all_mcp_tools,
                     is_final_round=is_final_round,
+                    round_index=round_index,
                     token_counter=token_counter,
                 ):
                     # TODO: Temporary fix for fake-llm (load test) which gives
